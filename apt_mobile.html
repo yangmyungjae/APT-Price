@@ -1,0 +1,1269 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>관심 아파트 실거래가 모니터</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --sub: #f8fafc;
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --up: #dc2626;
+      --down: #0284c7;
+      --border: #e2e8f0;
+      --shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Malgun Gothic", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px 16px 60px;
+      line-height: 1.5;
+    }
+    .container { max-width: 1180px; margin: 0 auto; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 18px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid #cbd5e1;
+    }
+    h1 { font-size: 1.48rem; font-weight: 800; letter-spacing: -0.4px; color: #0f172a; }
+    .subtitle { font-size: 0.85rem; color: var(--muted); margin-top: 2px; }
+
+    .top-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+      box-shadow: var(--shadow);
+    }
+    .api-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .api-bar input, .search-bar input, .search-bar select, .api-bar select {
+      background: var(--sub);
+      border: 1px solid #cbd5e1;
+      color: var(--text);
+      padding: 9px 12px;
+      border-radius: 8px;
+      font-size: 0.86rem;
+    }
+    .api-bar input { flex: 1; min-width: 220px; }
+    button {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      color: var(--text);
+      padding: 9px 14px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    button:hover { background: #f1f5f9; }
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    button.primary:hover { background: var(--accent-hover); }
+    button.move-btn {
+      padding: 4px 8px;
+      font-size: 0.78rem;
+      color: #334155;
+      background: #f8fafc;
+    }
+    button.move-btn:hover:not(:disabled) {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: #eff6ff;
+    }
+    button.danger-outline {
+      color: #dc2626;
+      border-color: #fecaca;
+      background: #fef2f2;
+      padding: 4px 10px;
+      font-size: 0.78rem;
+    }
+    button.danger-outline:hover { background: #fee2e2; }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .pill {
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      color: var(--muted);
+    }
+    .pill.live { color: #059669; border-color: #6ee7b7; background: #ecfdf5; }
+    .pill.demo { color: #d97706; border-color: #fcd34d; background: #fffbeb; }
+    .pill.err { color: #dc2626; border-color: #fca5a5; background: #fef2f2; }
+
+    .manage-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .manage-title { font-size: 0.92rem; font-weight: 700; color: #1e293b; }
+    .search-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .search-bar select { min-width: 150px; }
+    .search-bar input { flex: 1; min-width: 180px; }
+    .chip-hint {
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-top: 10px;
+    }
+    .chip-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e40af;
+      padding: 4px 8px 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: grab;
+      user-select: none;
+    }
+    .chip:active { cursor: grabbing; }
+    .chip.dragging { opacity: 0.45; border-style: dashed; }
+    .chip .chip-arrow {
+      border: none;
+      background: transparent;
+      color: #60a5fa;
+      padding: 0 2px;
+      font-size: 0.75rem;
+      font-weight: 800;
+    }
+    .chip .chip-arrow:hover { color: #1d4ed8; background: transparent; }
+    .chip .chip-del {
+      border: none;
+      background: transparent;
+      color: #3b82f6;
+      padding: 0 3px;
+      font-size: 0.88rem;
+      font-weight: 800;
+    }
+    .chip .chip-del:hover { color: #dc2626; background: transparent; }
+
+    .diag-box {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: #991b1b;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 0.83rem;
+      margin-bottom: 16px;
+      display: none;
+    }
+    .diag-box.active { display: block; }
+
+    .alert-box {
+      background: #fff1f2;
+      border: 1px solid #fda4af;
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 18px;
+      display: none;
+      box-shadow: var(--shadow);
+    }
+    .alert-box.active { display: block; }
+    .alert-title {
+      font-weight: 700;
+      color: #be123c;
+      font-size: 0.92rem;
+      margin-bottom: 8px;
+    }
+    .alert-list { list-style: none; font-size: 0.84rem; display: grid; gap: 6px; }
+    .alert-list li {
+      background: #ffffff;
+      border: 1px solid #ffe4e6;
+      padding: 8px 12px;
+      border-radius: 8px;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .quick-nav {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+    .quick-nav span { font-size: 0.8rem; color: var(--muted); font-weight: 600; margin-right: 4px; }
+    .quick-nav a {
+      text-decoration: none;
+      font-size: 0.78rem;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      color: #334155;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+    .quick-nav a:hover { border-color: var(--accent); color: var(--accent); }
+
+    .cards-stack {
+      display: grid;
+      gap: 22px;
+    }
+    .complex-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: var(--shadow);
+    }
+    .complex-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .complex-name-wrap { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .order-num {
+      font-size: 0.75rem;
+      font-weight: 800;
+      color: var(--accent);
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      padding: 2px 7px;
+      border-radius: 6px;
+    }
+    .complex-name { font-size: 1.18rem; font-weight: 800; color: #0f172a; }
+    .region-tag {
+      font-size: 0.75rem;
+      background: #f1f5f9;
+      color: #475569;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-weight: 600;
+    }
+    .new-tag {
+      font-size: 0.72rem;
+      background: #ef4444;
+      color: #ffffff;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-weight: 700;
+    }
+    .complex-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .complex-controls select {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      color: #0f172a;
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    .mini-kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .mini-kpi {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .mini-kpi .lbl { font-size: 0.75rem; color: var(--muted); }
+    .mini-kpi .val { font-size: 1.12rem; font-weight: 800; margin-top: 2px; color: #0f172a; }
+    .mini-kpi .sub { font-size: 0.72rem; color: var(--muted); }
+
+    .card-body {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 860px) { .card-body { grid-template-columns: 1fr; } }
+
+    .chart-area svg {
+      width: 100%;
+      height: 250px;
+      display: block;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+    }
+    .legend-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 8px;
+      font-size: 0.76rem;
+      color: #334155;
+    }
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
+    .legend-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+
+    .table-area {
+      max-height: 275px;
+      overflow-y: auto;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    th {
+      position: sticky;
+      top: 0;
+      background: #f1f5f9;
+      color: #475569;
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid #cbd5e1;
+      font-weight: 700;
+    }
+    td { padding: 8px 10px; border-bottom: 1px solid #f1f5f9; color: #1e293b; }
+    tr.is-new { background: #fff1f2; }
+    .badge-new {
+      background: #ef4444;
+      color: #fff;
+      font-size: 0.66rem;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 4px;
+      margin-left: 4px;
+    }
+
+    .tooltip {
+      position: fixed;
+      pointer-events: none;
+      background: rgba(15, 23, 42, 0.95);
+      color: #ffffff;
+      padding: 8px 11px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.25);
+      display: none;
+      z-index: 999;
+    }
+
+    .alert-list { max-height: 300px; overflow-y: auto; }
+    .fold > summary { cursor: pointer; font-weight: 700; font-size: .9rem; }
+    .fold[open] > summary { margin-bottom: 10px; }
+    .card-toggle { display: none; }
+    @media (max-width: 640px) {
+      body { padding: 10px 8px 40px; }
+      header { margin-bottom: 8px; padding-bottom: 8px; gap: 6px; }
+      h1 { font-size: 1.1rem; } .subtitle, .chip-hint, .quick-nav span { display: none; }
+      .top-box, .alert-box { padding: 9px 10px; margin-bottom: 8px; border-radius: 10px; }
+      input, select, .search-bar input, .search-bar select, .api-bar input, .api-bar select { font-size: 16px; }
+      .search-bar select { flex: 1; min-width: 0; }
+      .search-bar input, #dongFilterInput { flex: 1 1 100%; max-width: none !important; }
+      .chip-wrap { max-height: 130px; overflow-y: auto; }
+      .alert-list { max-height: 230px; gap: 0; }
+      .alert-list li { padding: 5px 2px; border: 0; border-bottom: 1px solid #ffe4e6; border-radius: 0; flex-wrap: nowrap; font-size: .78rem; }
+      .quick-nav { flex-wrap: nowrap; overflow-x: auto; margin-bottom: 8px; padding-bottom: 4px; }
+      .quick-nav a { white-space: nowrap; }
+      .cards-stack { gap: 6px; }
+      .complex-card { padding: 9px 10px; border-radius: 10px; min-width: 0; }
+      .complex-head { margin: 0; padding: 0; border: 0; gap: 6px; }
+      .card-toggle { display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 8px; border: 0; background: none; padding: 6px 0 0; font-weight: 400; font-size: .76rem; color: var(--muted); text-align: left; }
+      .card-toggle b { font-size: 1rem; color: var(--text); }
+      .complex-card:not(.open) :is(.complex-controls, .mini-kpis, .card-body) { display: none; }
+      .complex-card.open .complex-controls { margin-top: 6px; }
+      .mini-kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 8px 0; }
+      .mini-kpi { padding: 6px 8px; }
+      .card-body { gap: 8px; grid-template-columns: minmax(0, 1fr); }
+      .chart-area svg { height: 170px; }
+      .table-area { max-height: 220px; }
+      table { font-size: .76rem; } th, td { padding: 5px 4px; white-space: nowrap; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <h1>관심 아파트 실거래가 모니터</h1>
+      <div class="subtitle">원하는 순서대로 단지를 배치하고 평형별 실거래 추이를 한눈에 비교하세요</div>
+    </div>
+    <span id="modeBadge" class="pill demo">샘플 데이터 모드</span>
+  </header>
+
+  <!-- 인증키 및 조회 기간 -->
+  <details class="top-box fold">
+    <summary>⚙️ 인증키 · 조회 기간</summary>
+    <div class="api-bar">
+      <input type="text" id="apiKeyInput" placeholder="공공데이터포털 일반 인증키 입력" />
+      <select id="monthsSelect">
+        <option value="3">최근 3개월</option>
+        <option value="6" selected>최근 6개월</option>
+        <option value="12">최근 12개월</option>
+      </select>
+      <button class="primary" id="fetchBtn">실거래가 조회 / 갱신</button>
+      <button id="clearSeenBtn">신규 알림 초기화</button>
+    </div>
+  </details>
+
+  <!-- 전국 아파트 추가 / 순서 변경 / 삭제 패널 -->
+  <details class="top-box fold">
+    <summary>➕ 관심 단지 관리</summary>
+    <div class="manage-header">
+      <div class="manage-title">➕ 관심 단지 추가 / 순서 변경 / 삭제 (전국 지원)</div>
+      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        <button id="sortRecentBtn" style="font-size:0.78rem; padding:5px 10px;">최근 거래일순 정렬</button>
+        <button id="resetTargetsBtn" style="font-size:0.78rem; padding:5px 10px;">기본 17개 단지로 복원</button>
+      </div>
+    </div>
+    <div class="search-bar">
+      <select id="sidoSelect" title="시/도 선택"></select>
+      <select id="sigunguSelect" title="시/군/구 선택"></select>
+      <input type="text" id="aptKeywordInput" placeholder="단지명 일부 입력 (예: 래미안, 은마, 반포자이)" />
+      <input type="text" id="dongFilterInput" placeholder="법정동 선택사항 (예: 잠실동)" style="max-width:160px;" />
+      <button class="primary" id="addComplexBtn">+ 단지 추가</button>
+    </div>
+    <div class="chip-hint">💡 아래 파란 태그를 <strong>마우스로 드래그</strong>하거나 <strong>◀ ▶ / 카드 상단 ▲ ▼ 버튼</strong>으로 순서를 바꾸면 자동 저장됩니다.</div>
+    <div id="chipWrap" class="chip-wrap"></div>
+  </details>
+
+  <div id="diagBox" class="diag-box"></div>
+
+  <!-- 신규 거래 알림 -->
+  <div id="alertBox" class="alert-box">
+    <div class="alert-title">🔔 새로 포착된 실거래 내역 · 최근 1개월 (<span id="newCount">0</span>건)</div>
+    <ul id="alertList" class="alert-list"></ul>
+  </div>
+
+  <!-- 빠른 이동 목차 -->
+  <div id="quickNav" class="quick-nav"></div>
+
+  <!-- 개별 단지 카드 리스트 -->
+  <div id="cardsStack" class="cards-stack"></div>
+</div>
+
+<div id="chartTooltip" class="tooltip"></div>
+
+<script>
+const REGION_DATA = {
+  "서울특별시": {
+    "강남구": "11680", "강동구": "11740", "강북구": "11305", "강서구": "11500",
+    "관악구": "11620", "광진구": "11215", "구로구": "11530", "금천구": "11545",
+    "노원구": "11350", "도봉구": "11320", "동대문구": "11230", "동작구": "11590",
+    "마포구": "11440", "서대문구": "11410", "서초구": "11650", "성동구": "11200",
+    "성북구": "11290", "송파구": "11710", "양천구": "11470", "영등포구": "11560",
+    "용산구": "11170", "은평구": "11380", "종로구": "11110", "중구": "11140", "중랑구": "11260"
+  },
+  "경기도": {
+    "성남시 분당구": "41135", "성남시 수정구": "41131", "성남시 중원구": "41133",
+    "수원시 영통구": "41117", "수원시 팔달구": "41115", "수원시 권선구": "41113", "수원시 장안구": "41111",
+    "용인시 수지구": "41465", "용인시 기흥구": "41463", "용인시 처인구": "41461",
+    "안양시 동안구": "41173", "안양시 만안구": "41171", "과천시": "41290", "광명시": "41210",
+    "하남시": "41450", "화성시": "41590", "고양시 일산동구": "41285", "고양시 일산서구": "41287",
+    "고양시 덕양구": "41281", "부천시 원미구": "41192", "남양주시": "41360", "구리시": "41310",
+    "평택시": "41220", "의왕시": "41430", "군포시": "41410", "시흥시": "41390", "김포시": "41570", "파주시": "41480"
+  },
+  "인천광역시": {
+    "연수구": "28185", "남동구": "28200", "서구": "28260", "부평구": "28237",
+    "계양구": "28245", "미추홀구": "28177", "중구": "28110", "동구": "28140"
+  },
+  "부산광역시": {
+    "해운대구": "26350", "수영구": "26500", "남구": "26290", "동래구": "26260",
+    "부산진구": "26230", "연제구": "26470", "금정구": "26410", "강서구": "26440", "사하구": "26380", "북구": "26320"
+  },
+  "대구광역시": {
+    "수성구": "27260", "달서구": "27290", "중구": "27110", "동구": "27140", "북구": "27230", "달성군": "27710"
+  },
+  "대전광역시": {
+    "유성구": "30200", "서구": "30170", "중구": "30140", "동구": "30110", "대덕구": "30230"
+  },
+  "광주광역시": {
+    "광산구": "29200", "서구": "29140", "남구": "29155", "북구": "29170", "동구": "29110"
+  },
+  "울산광역시": {
+    "남구": "31140", "중구": "31110", "북구": "31200", "동구": "31170", "울주군": "31710"
+  },
+  "세종특별자치시": {
+    "세종시 전체": "36110"
+  },
+  "강원특별자치도": {
+    "춘천시": "51110", "원주시": "51130", "강릉시": "51150", "속초시": "51210"
+  },
+  "충청북도": {
+    "청주시 흥덕구": "43113", "청주시 상당구": "43111", "청주시 서원구": "43112", "청주시 청원구": "43114", "충주시": "43130"
+  },
+  "충청남도": {
+    "천안시 서북구": "44133", "천안시 동남구": "44131", "아산시": "44200"
+  },
+  "전북특별자치도": {
+    "전주시 완산구": "52111", "전주시 덕진구": "52113", "군산시": "52130", "익산시": "52140"
+  },
+  "전라남도": {
+    "여수시": "46130", "순천시": "46150", "광양시": "46230", "목포시": "46110"
+  },
+  "경상북도": {
+    "포항시 남구": "47111", "포항시 북구": "47113", "구미시": "47190", "경산시": "47290", "경주시": "47130"
+  },
+  "경상남도": {
+    "창원시 성산구": "48123", "창원시 의창구": "48121", "김해시": "48250", "양산시": "48330", "진주시": "48170"
+  },
+  "제주특별자치도": {
+    "제주시": "50110", "서귀포시": "50130"
+  }
+};
+
+const DEFAULT_TARGETS = [
+  { id: "ydp_honors", label: "영등포경남아너스빌", region: "서울 영등포구", lawd: "11560", keywords: ["경남아너스빌"], dong: "" },
+  { id: "yp_hanshin", label: "양평동5가 양평한신", region: "서울 영등포구", lawd: "11560", keywords: ["한신"], dong: "양평동5가", exclude: "청구" },
+  { id: "md_hanshin", label: "목동 한신청구", region: "서울 양천구", lawd: "11470", keywords: ["청구아파트,한신아파트", "한신청구", "청구,한신"], dong: "목동" },
+  ...Array.from({ length: 14 }, (_, i) => {
+    const num = i + 1;
+    return {
+      id: `md_${num}`,
+      label: `목동신시가지 ${num}단지`,
+      region: "서울 양천구",
+      lawd: "11470",
+      keywords: ["목동신시가지"],
+      exactNum: num,
+      dong: ""
+    };
+  })
+];
+
+const KEY_API = "apt_molit_key_v7";
+const KEY_SEEN = "apt_seen_v7";
+const KEY_TARGETS = "apt_targets_v7";
+const KEY_TRADES_CACHE = "apt_trades_cache_v7";
+
+let targets = [];
+let allTrades = [];
+let cardPyeongFilter = {};
+let dragStartIdx = null;
+const openCards = new Set();
+
+function normalizeTargetItem(item) {
+  const normLabel = (item.label || "").replace(/\s+/g, "");
+  if (item.id === "md_hanshin" || normLabel.includes("한신청구") || normLabel.includes("청구,한신") || normLabel.includes("청구아파트,한신")) {
+    return {
+      ...item,
+      lawd: "11470",
+      keywords: ["청구아파트,한신아파트", "한신청구", "청구,한신"],
+      dong: "목동"
+    };
+  }
+  if (!item.keywords && item.keyword) {
+    return { ...item, keywords: [item.keyword] };
+  }
+  return item;
+}
+
+function loadTargets() {
+  try {
+    const saved = localStorage.getItem(KEY_TARGETS) || localStorage.getItem("apt_targets_v6") || localStorage.getItem("apt_targets_v5");
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return parsed.map(normalizeTargetItem);
+      }
+    }
+  } catch (_) {}
+  return JSON.parse(JSON.stringify(DEFAULT_TARGETS));
+}
+
+function saveTargets() {
+  localStorage.setItem(KEY_TARGETS, JSON.stringify(targets));
+}
+
+function moveTarget(index, delta) {
+  const newIdx = index + delta;
+  if (newIdx < 0 || newIdx >= targets.length) return;
+  const [moved] = targets.splice(index, 1);
+  targets.splice(newIdx, 0, moved);
+  saveTargets();
+  renderTargetChips();
+  renderAllCards();
+}
+
+function moveTargetTo(fromIdx, toIdx) {
+  if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0 || fromIdx >= targets.length || toIdx >= targets.length) return;
+  const [moved] = targets.splice(fromIdx, 1);
+  targets.splice(toIdx, 0, moved);
+  saveTargets();
+  renderTargetChips();
+  renderAllCards();
+}
+
+function matchTarget(t, aptName, umdName) {
+  const normApt = aptName.replace(/\s+/g, "");
+  if (t.dong && !umdName.includes(t.dong)) return false;
+  if (t.exclude && normApt.includes(t.exclude)) return false;
+
+  const kwList = t.keywords || (t.keyword ? [t.keyword] : []);
+  const matchedKw = kwList.some(kw => normApt.includes(kw.replace(/\s+/g, "")));
+  if (!matchedKw) return false;
+
+  if (t.exactNum !== undefined) {
+    return new RegExp(`(^|[^0-9])${t.exactNum}([^0-9]|$)`).test(normApt);
+  }
+  return true;
+}
+
+function toPy(areaSqm) {
+  const a = Number(areaSqm);
+  let py = Math.round(a / 2.48);
+  if (a >= 58 && a <= 61) py = 25;
+  else if (a >= 83 && a <= 86) py = 31;
+  return `${py}평형 (${a.toFixed(1)}㎡)`;
+}
+
+const toEok = m => `${(m / 10000).toFixed(2)}억`;
+
+function showDiag(htmlMsg) {
+  const box = document.getElementById("diagBox");
+  if (!htmlMsg) {
+    box.classList.remove("active");
+    box.innerHTML = "";
+    return;
+  }
+  box.innerHTML = htmlMsg;
+  box.classList.add("active");
+}
+
+function initRegionSelectors() {
+  const sidoSel = document.getElementById("sidoSelect");
+  const sigunguSel = document.getElementById("sigunguSelect");
+  sidoSel.innerHTML = Object.keys(REGION_DATA).map(s => `<option value="${s}">${s}</option>`).join("");
+
+  function updateSigungu() {
+    const sido = sidoSel.value;
+    const map = REGION_DATA[sido] || {};
+    sigunguSel.innerHTML = Object.entries(map)
+      .map(([name, code]) => `<option value="${code}">${name}</option>`)
+      .join("");
+  }
+  sidoSel.addEventListener("change", updateSigungu);
+  updateSigungu();
+}
+
+function renderTargetChips() {
+  const wrap = document.getElementById("chipWrap");
+  wrap.innerHTML = targets
+    .map(
+      (t, idx) => `
+      <span class="chip" draggable="true" data-idx="${idx}">
+        <button class="chip-arrow" data-left="${idx}" title="앞으로 이동" ${idx === 0 ? "disabled" : ""}>◀</button>
+        <span>${idx + 1}. ${t.label} <small style="font-weight:400;opacity:0.8">(${t.region})</small></span>
+        <button class="chip-arrow" data-right="${idx}" title="뒤로 이동" ${idx === targets.length - 1 ? "disabled" : ""}>▶</button>
+        <button class="chip-del" data-del="${t.id}" title="삭제">×</button>
+      </span>`
+    )
+    .join("");
+
+  wrap.querySelectorAll(".chip").forEach(chip => {
+    chip.addEventListener("dragstart", e => {
+      dragStartIdx = Number(chip.getAttribute("data-idx"));
+      chip.classList.add("dragging");
+      e.dataTransfer.effectAllowed = "move";
+    });
+    chip.addEventListener("dragend", () => {
+      chip.classList.remove("dragging");
+      dragStartIdx = null;
+    });
+    chip.addEventListener("dragover", e => {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+    });
+    chip.addEventListener("drop", e => {
+      e.preventDefault();
+      const targetIdx = Number(chip.getAttribute("data-idx"));
+      if (dragStartIdx !== null && dragStartIdx !== targetIdx) {
+        moveTargetTo(dragStartIdx, targetIdx);
+      }
+    });
+  });
+
+  wrap.querySelectorAll("button[data-left]").forEach(btn => {
+    btn.addEventListener("click", e => {
+      e.stopPropagation();
+      moveTarget(Number(btn.getAttribute("data-left")), -1);
+    });
+  });
+
+  wrap.querySelectorAll("button[data-right]").forEach(btn => {
+    btn.addEventListener("click", e => {
+      e.stopPropagation();
+      moveTarget(Number(btn.getAttribute("data-right")), 1);
+    });
+  });
+
+  wrap.querySelectorAll("button[data-del]").forEach(btn => {
+    btn.addEventListener("click", e => {
+      e.stopPropagation();
+      const id = btn.getAttribute("data-del");
+      if (targets.length <= 1) return alert("최소 1개 이상의 관심 단지가 필요합니다.");
+      targets = targets.filter(item => item.id !== id);
+      saveTargets();
+      renderTargetChips();
+      renderAllCards();
+    });
+  });
+}
+
+function addNewComplex() {
+  const sido = document.getElementById("sidoSelect").value;
+  const sigunguSel = document.getElementById("sigunguSelect");
+  const lawd = sigunguSel.value;
+  const sigunguName = sigunguSel.options[sigunguSel.selectedIndex].text;
+  const keyword = document.getElementById("aptKeywordInput").value.trim();
+  const dong = document.getElementById("dongFilterInput").value.trim();
+
+  if (!keyword) return alert("추가할 아파트 단지명(예: 은마, 래미안)을 입력해 주세요.");
+
+  const label = dong ? `${dong} ${keyword}` : `${keyword}`;
+  const rawItem = {
+    id: `custom_${Date.now()}`,
+    label,
+    region: `${sido.replace("특별시", "").replace("광역시", "").replace("특별자치시", "").replace("특별자치도", "")} ${sigunguName}`,
+    lawd,
+    keywords: [keyword],
+    dong
+  };
+  const newItem = normalizeTargetItem(rawItem);
+
+  targets.unshift(newItem);
+  saveTargets();
+  document.getElementById("aptKeywordInput").value = "";
+  document.getElementById("dongFilterInput").value = "";
+  renderTargetChips();
+
+  const savedKey = document.getElementById("apiKeyInput").value.trim();
+  if (savedKey) {
+    fetchMolit();
+  } else {
+    renderAllCards();
+  }
+}
+
+function loadDemo() {
+  const demo = [
+    { date: "2026-06-15", cid: "ydp_honors", area: 59.9, floor: 14, price: 132000 },
+    { date: "2026-12-18", cid: "ydp_honors", area: 59.9, floor: 17, price: 138000 },
+    { date: "2026-07-04", cid: "yp_hanshin", area: 59.8, floor: 11, price: 89000 },
+    { date: "2026-12-22", cid: "yp_hanshin", area: 84.7, floor: 15, price: 114000 },
+    { date: "2026-09-30", cid: "md_hanshin", area: 84.76, floor: 14, price: 220000 },
+    { date: "2026-12-11", cid: "md_hanshin", area: 84.76, floor: 8, price: 210000 },
+    { date: "2026-05-12", cid: "md_1", area: 65.3, floor: 5, price: 172000 },
+    { date: "2026-12-27", cid: "md_1", area: 95.1, floor: 9, price: 228000 },
+    { date: "2026-08-21", cid: "md_5", area: 65.8, floor: 7, price: 185000 },
+    { date: "2026-12-24", cid: "md_5", area: 95.4, floor: 13, price: 245000 },
+    { date: "2026-09-14", cid: "md_7", area: 66.6, floor: 10, price: 196000 },
+    { date: "2026-12-28", cid: "md_7", area: 101.2, floor: 14, price: 268000 },
+    { date: "2026-11-05", cid: "md_14", area: 84.5, floor: 8, price: 164000 },
+    { date: "2026-12-29", cid: "md_14", area: 108.3, floor: 16, price: 199000 }
+  ];
+  allTrades = demo.map(d => {
+    const t = targets.find(x => x.id === d.cid) || { label: d.cid };
+    return {
+      ...d,
+      name: t.label,
+      uid: `${d.date}_${d.cid}_${d.area}_${d.floor}_${d.price}`,
+      pyLabel: toPy(d.area)
+    };
+  });
+  checkNew();
+  renderAllCards();
+}
+
+async function fetchSingleUrl(url, parseJsonWrap = false) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12000);
+  try {
+    const res = await fetch(url, { signal: controller.signal });
+    clearTimeout(timer);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (parseJsonWrap) {
+      const data = await res.json();
+      return data.contents || "";
+    }
+    return await res.text();
+  } catch (err) {
+    clearTimeout(timer);
+    throw err;
+  }
+}
+
+async function fetchWithFallback(targetUrl) {
+  const candidates = [
+    { url: targetUrl, jsonWrap: false },
+    { url: `https://api.allorigins.win/get?url=${encodeURIComponent(targetUrl)}`, jsonWrap: true },
+    { url: `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(targetUrl)}`, jsonWrap: false },
+    { url: `https://thingproxy.freeboard.io/fetch/${targetUrl}`, jsonWrap: false },
+    { url: `https://corsproxy.io/?${encodeURIComponent(targetUrl)}`, jsonWrap: false }
+  ];
+
+  let lastErr = null;
+  for (const c of candidates) {
+    try {
+      const text = await fetchSingleUrl(c.url, c.jsonWrap);
+      if (text && (text.includes("<response>") || text.includes("<OpenAPI_ServiceResponse>") || text.includes("<item>"))) {
+        return text;
+      }
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  throw lastErr || new Error("중계 서버 연결 실패");
+}
+
+async function fetchMolit() {
+  const rawKey = document.getElementById("apiKeyInput").value.trim();
+  if (!rawKey) return alert("공공데이터포털 일반 인증키를 입력하세요.");
+  localStorage.setItem(KEY_API, rawKey);
+  showDiag("");
+
+  const btn = document.getElementById("fetchBtn");
+  const badge = document.getElementById("modeBadge");
+  btn.disabled = true;
+
+  const cnt = Number(document.getElementById("monthsSelect").value);
+  const now = new Date();
+  const months = Array.from({ length: cnt }, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}`;
+  });
+
+  let encKey = rawKey;
+  try {
+    encKey = encodeURIComponent(decodeURIComponent(rawKey));
+  } catch (_) {
+    encKey = encodeURIComponent(rawKey);
+  }
+
+  const uniqueLawds = [...new Set(targets.map(t => t.lawd))];
+  const totalSteps = uniqueLawds.length * months.length;
+  let step = 0;
+  const merged = [];
+
+  try {
+    for (const lawd of uniqueLawds) {
+      for (const ym of months) {
+        step++;
+        badge.textContent = `데이터 수집 중 (${step}/${totalSteps})...`;
+        badge.className = "pill";
+
+        const api = `https://apis.data.go.kr/1613000/RTMSDataSvcAptTradeDev/getRTMSDataSvcAptTradeDev?serviceKey=${encKey}&LAWD_CD=${lawd}&DEAL_YMD=${ym}&numOfRows=1000&pageNo=1`;
+        const xmlText = await fetchWithFallback(api);
+
+        if (xmlText.includes("SERVICE_KEY_IS_NOT_REGISTERED_ERROR")) {
+          throw new Error("미등록 인증키입니다. 발급 직후라면 10~30분 후 다시 시도해 주세요.");
+        }
+        if (xmlText.includes("<returnReasonCode>") && !xmlText.includes("<resultCode>00</resultCode>") && !xmlText.includes("<resultCode>000</resultCode>")) {
+          const msgMatch = xmlText.match(/<returnAuthMsg>(.*?)<\/returnAuthMsg>/);
+          throw new Error(`국토부 API 오류: ${msgMatch ? msgMatch[1] : "인증키 확인 필요"}`);
+        }
+
+        merged.push(...parseXml(xmlText, lawd));
+      }
+    }
+
+    allTrades = merged;
+    try {
+      localStorage.setItem(KEY_TRADES_CACHE, JSON.stringify(allTrades));
+    } catch (_) {}
+    badge.textContent = `● 실시간 연동 완료 (총 ${allTrades.length}건)`;
+    badge.className = "pill live";
+    checkNew();
+    renderAllCards();
+  } catch (e) {
+    console.error(e);
+    badge.textContent = "연동 오류 발생";
+    badge.className = "pill err";
+    showDiag(`❌ <strong>연동 실패 원인:</strong> ${e.message}`);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function parseXml(xml, lawd) {
+  const doc = new DOMParser().parseFromString(xml, "text/xml");
+  const out = [];
+  const lawdTargets = targets.filter(t => t.lawd === lawd);
+
+  doc.querySelectorAll("item").forEach(it => {
+    const g = t => (it.querySelector(t)?.textContent || "").trim();
+    const apt = g("aptNm") || g("아파트");
+    const umd = g("umdNm") || g("법정동");
+
+    lawdTargets.forEach(tgt => {
+      if (!matchTarget(tgt, apt, umd)) return;
+      const date = `${g("dealYear") || g("년")}-${String(g("dealMonth") || g("월")).padStart(2, "0")}-${String(g("dealDay") || g("일")).padStart(2, "0")}`;
+      const area = parseFloat(g("excluUseAr") || g("전용면적") || "0");
+      const floor = parseInt(g("floor") || g("층") || "0", 10);
+      const price = parseInt((g("dealAmount") || g("거래금액") || "0").replace(/,/g, ""), 10);
+      out.push({
+        uid: `${date}_${tgt.id}_${area}_${floor}_${price}`,
+        date,
+        cid: tgt.id,
+        name: tgt.label,
+        aptRealName: apt,
+        area,
+        pyLabel: toPy(area),
+        floor,
+        price
+      });
+    });
+  });
+  return out;
+}
+
+function checkNew() {
+  const seenRaw = localStorage.getItem(KEY_SEEN);
+  const seen = seenRaw ? new Set(JSON.parse(seenRaw)) : null;
+  const cut = new Date(Date.now() - 14 * 86400000).toISOString().slice(0, 10);
+  const news = [];
+  allTrades.forEach(t => {
+    t.isNew = seen ? !seen.has(t.uid) : t.date >= cut;
+    if (t.isNew) news.push(t);
+  });
+  const nextSeen = new Set(seen || []);
+  allTrades.forEach(t => nextSeen.add(t.uid));
+  localStorage.setItem(KEY_SEEN, JSON.stringify([...nextSeen]));
+
+}
+
+function oneMonthAgo() {
+  const n = new Date();
+  const lastDay = new Date(n.getFullYear(), n.getMonth(), 0).getDate();
+  const d = new Date(n.getFullYear(), n.getMonth() - 1, Math.min(n.getDate(), lastDay));
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function renderRecent() {
+  const cut = oneMonthAgo();
+  const ids = new Set(targets.map(t => t.id));
+  const recent = allTrades
+    .filter(t => t.date >= cut && ids.has(t.cid))
+    .sort((a, b) => b.date.localeCompare(a.date));
+  document.getElementById("newCount").textContent = recent.length;
+  document.getElementById("alertList").innerHTML = recent.length
+    ? recent.map(n => `<li><span>${n.isNew ? '<span class="badge-new">NEW</span> ' : ""}<strong>${n.name}</strong> · ${n.pyLabel.split(" ")[0]} · ${n.floor}층 (${n.date.slice(5)})</span><strong style="color:#be123c;white-space:nowrap">${toEok(n.price)}</strong></li>`).join("")
+    : "<li>최근 1개월 거래가 없습니다.</li>";
+  document.getElementById("alertBox").classList.add("active");
+}
+
+function renderAllCards() {
+  const quickNav = document.getElementById("quickNav");
+  const stack = document.getElementById("cardsStack");
+
+  quickNav.innerHTML =
+    `<span>바로가기:</span>` +
+    targets.map((t, i) => `<a href="#card_${t.id}">${i + 1}. ${t.label}</a>`).join("");
+
+  quickNav.querySelectorAll("a").forEach(a => a.addEventListener("click", () => {
+    const c = document.getElementById(a.getAttribute("href").slice(1));
+    if (c && !c.classList.contains("open")) c.querySelector(".card-toggle").click();
+  }));
+
+  stack.innerHTML = "";
+  renderRecent();
+
+  targets.forEach((t, idx) => {
+    const complexTrades = allTrades
+      .filter(tr => tr.cid === t.id || matchTarget(t, tr.aptRealName || tr.name || "", t.dong || ""))
+      .sort((a, b) => b.date.localeCompare(a.date));
+    const uniquePys = [...new Set(complexTrades.map(tr => tr.pyLabel))].sort(
+      (a, b) => parseInt(a, 10) - parseInt(b, 10)
+    );
+
+    const selectedPy = cardPyeongFilter[t.id] || "all";
+    const list = selectedPy === "all" ? complexTrades : complexTrades.filter(tr => tr.pyLabel === selectedPy);
+    const newCnt = complexTrades.filter(tr => tr.isNew).length;
+
+    let latText = "-", latSub = "거래 없음", maxText = "-", maxSub = "-", minText = "-", minSub = "-", avgText = "-";
+    if (list.length > 0) {
+      const lat = list[0];
+      const max = list.reduce((a, b) => (b.price > a.price ? b : a));
+      const min = list.reduce((a, b) => (b.price < a.price ? b : a));
+      const avg = Math.round(list.reduce((s, x) => s + x.price, 0) / list.length);
+
+      latText = toEok(lat.price);
+      latSub = `${lat.date} · ${lat.pyLabel.split(" ")[0]} (${lat.floor}층)`;
+      maxText = toEok(max.price);
+      maxSub = `${max.date} · ${max.pyLabel.split(" ")[0]}`;
+      minText = toEok(min.price);
+      minSub = `${min.date} · ${min.pyLabel.split(" ")[0]}`;
+      avgText = `${toEok(avg)} (${list.length}건)`;
+    }
+
+    const card = document.createElement("section");
+    card.className = "complex-card" + (openCards.has(t.id) ? " open" : "");
+    card.id = `card_${t.id}`;
+
+    card.innerHTML = `
+      <div class="complex-head">
+        <div class="complex-name-wrap">
+          <span class="order-num">#${idx + 1}</span>
+          <span class="complex-name">${t.label}</span>
+          <span class="region-tag">${t.region}</span>
+          ${newCnt > 0 ? `<span class="new-tag">신규 ${newCnt}건</span>` : ""}
+        </div>
+        <div class="complex-controls">
+          <button class="move-btn" data-up="${idx}" title="위로 이동" ${idx === 0 ? "disabled" : ""}>▲</button>
+          <button class="move-btn" data-down="${idx}" title="아래로 이동" ${idx === targets.length - 1 ? "disabled" : ""}>▼</button>
+          <select id="pySel_${t.id}">
+            <option value="all">전체 평형 (${complexTrades.length}건)</option>
+            ${uniquePys.map(p => `<option value="${p}" ${selectedPy === p ? "selected" : ""}>${p}</option>`).join("")}
+          </select>
+          <button class="danger-outline" data-remove="${t.id}">삭제</button>
+        </div>
+      </div>
+
+      <button type="button" class="card-toggle" aria-expanded="${openCards.has(t.id)}">
+        <span><b>${latText}</b> ${latSub}</span><span class="arrow">${openCards.has(t.id) ? "접기 ▲" : "상세 ▼"}</span>
+      </button>
+
+      <div class="mini-kpis">
+        <div class="mini-kpi"><div class="lbl">최근 실거래가</div><div class="val">${latText}</div><div class="sub">${latSub}</div></div>
+        <div class="mini-kpi"><div class="lbl">기간 최고가</div><div class="val" style="color:var(--up)">${maxText}</div><div class="sub">${maxSub}</div></div>
+        <div class="mini-kpi"><div class="lbl">기간 최저가</div><div class="val" style="color:var(--down)">${minText}</div><div class="sub">${minSub}</div></div>
+        <div class="mini-kpi"><div class="lbl">평균 실거래가</div><div class="val">${avgText}</div><div class="sub">선택 평형 기준</div></div>
+      </div>
+
+      <div class="card-body">
+        <div class="chart-area">
+          <svg id="svg_${t.id}" viewBox="0 0 560 250" preserveAspectRatio="none"></svg>
+          <div id="leg_${t.id}" class="legend-bar"></div>
+        </div>
+        <div class="table-area">
+          <table>
+            <thead><tr><th>계약일</th><th>평형(전용)</th><th>층</th><th>거래금액</th></tr></thead>
+            <tbody>
+              ${
+                list.length
+                  ? list
+                      .map(
+                        tr => `<tr class="${tr.isNew ? "is-new" : ""}"><td>${tr.date}${tr.isNew ? '<span class="badge-new">NEW</span>' : ""}</td><td>${tr.pyLabel}</td><td>${tr.floor}층</td><td><strong>${toEok(tr.price)}</strong></td></tr>`
+                      )
+                      .join("")
+                  : `<tr><td colspan="4" style="text-align:center;color:#94a3b8;padding:24px;">조회 기간 내 거래 내역이 없습니다.</td></tr>`
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+
+    stack.appendChild(card);
+
+    const toggle = card.querySelector(".card-toggle");
+    toggle.addEventListener("click", () => {
+      const open = card.classList.toggle("open");
+      open ? openCards.add(t.id) : openCards.delete(t.id);
+      toggle.setAttribute("aria-expanded", open);
+      toggle.querySelector(".arrow").textContent = open ? "접기 ▲" : "상세 ▼";
+    });
+
+    card.querySelector(`button[data-up="${idx}"]`).addEventListener("click", () => moveTarget(idx, -1));
+    card.querySelector(`button[data-down="${idx}"]`).addEventListener("click", () => moveTarget(idx, 1));
+
+    card.querySelector(`#pySel_${t.id}`).addEventListener("change", e => {
+      cardPyeongFilter[t.id] = e.target.value;
+      renderAllCards();
+    });
+
+    card.querySelector(`button[data-remove="${t.id}"]`).addEventListener("click", () => {
+      if (targets.length <= 1) return alert("최소 1개 이상의 관심 단지가 필요합니다.");
+      targets = targets.filter(item => item.id !== t.id);
+      saveTargets();
+      renderTargetChips();
+      renderAllCards();
+    });
+
+    drawCardChart(`svg_${t.id}`, `leg_${t.id}`, list);
+  });
+}
+
+function drawCardChart(svgId, legId, list) {
+  const svg = document.getElementById(svgId);
+  const leg = document.getElementById(legId);
+  const tooltip = document.getElementById("chartTooltip");
+  svg.innerHTML = "";
+  leg.innerHTML = "";
+
+  if (!list.length) {
+    svg.innerHTML = `<text x="280" y="125" fill="#94a3b8" text-anchor="middle" font-size="13">표시할 거래 데이터가 없습니다.</text>`;
+    return;
+  }
+
+  const asc = [...list].sort((a, b) => a.date.localeCompare(b.date));
+  const dates = [...new Set(asc.map(d => d.date))];
+  const pricesEok = asc.map(d => d.price / 10000);
+  const rawMin = Math.min(...pricesEok);
+  const rawMax = Math.max(...pricesEok);
+  const pad = Math.max((rawMax - rawMin) * 0.18, 0.4);
+  const minY = Math.max(0, rawMin - pad);
+  const maxY = rawMax + pad;
+
+  const small = window.innerWidth <= 640;
+  const W = small ? 340 : 560, H = small ? 170 : 250;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const ml = 50, mr = 18, mt = 16, mb = 30;
+  const pw = W - ml - mr, ph = H - mt - mb;
+
+  const getX = date => {
+    if (dates.length === 1) return ml + pw / 2;
+    const idx = dates.indexOf(date);
+    return ml + (idx / (dates.length - 1)) * pw;
+  };
+  const getY = val => mt + ph - ((val - minY) / (maxY - minY)) * ph;
+
+  for (let i = 0; i <= 4; i++) {
+    const val = minY + ((maxY - minY) * i) / 4;
+    const y = getY(val);
+    svg.innerHTML += `<line x1="${ml}" y1="${y}" x2="${W - mr}" y2="${y}" stroke="#e2e8f0" stroke-width="1"/>`;
+    svg.innerHTML += `<text x="${ml - 7}" y="${y + 4}" fill="#64748b" font-size="10.5" text-anchor="end">${val.toFixed(1)}억</text>`;
+  }
+
+  const step = Math.max(1, Math.ceil(dates.length / (small ? 3 : 5)));
+  dates.forEach((d, idx) => {
+    if (idx % step === 0 || idx === dates.length - 1) {
+      const x = getX(d);
+      svg.innerHTML += `<text x="${x}" y="${H - 10}" fill="#64748b" font-size="10" text-anchor="middle">${d.slice(2)}</text>`;
+    }
+  });
+
+  const grp = {};
+  asc.forEach(t => {
+    const k = t.pyLabel.split(" ")[0];
+    (grp[k] = grp[k] || []).push(t);
+  });
+
+  const colors = ["#2563eb", "#dc2626", "#059669", "#d97706", "#7c3aed", "#db2777", "#0891b2"];
+  Object.keys(grp).forEach((k, idx) => {
+    const color = colors[idx % colors.length];
+    const pts = grp[k];
+    if (pts.length > 1) {
+      const dAttr = pts.map((p, i) => `${i === 0 ? "M" : "L"}${getX(p.date)},${getY(p.price / 10000)}`).join(" ");
+      svg.innerHTML += `<path d="${dAttr}" fill="none" stroke="${color}" stroke-width="2.2"/>`;
+    }
+    pts.forEach(p => {
+      const cx = getX(p.date);
+      const cy = getY(p.price / 10000);
+      const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      circle.setAttribute("cx", cx);
+      circle.setAttribute("cy", cy);
+      circle.setAttribute("r", "4.5");
+      circle.setAttribute("fill", color);
+      circle.setAttribute("stroke", "#ffffff");
+      circle.setAttribute("stroke-width", "1.5");
+      circle.style.cursor = "pointer";
+      circle.addEventListener("mouseenter", () => {
+        tooltip.style.display = "block";
+        tooltip.innerHTML = `<strong>${p.name}</strong><br>${p.pyLabel} · ${p.floor}층<br>${p.date} : <strong>${toEok(p.price)}</strong>`;
+      });
+      circle.addEventListener("mousemove", e => {
+        tooltip.style.left = `${Math.min(e.clientX + 12, window.innerWidth - 180)}px`;
+        tooltip.style.top = `${e.clientY - 12}px`;
+      });
+      circle.addEventListener("mouseleave", () => {
+        tooltip.style.display = "none";
+      });
+      svg.appendChild(circle);
+    });
+
+    leg.innerHTML += `<span class="legend-item"><span class="legend-dot" style="background:${color}"></span>${k}</span>`;
+  });
+}
+
+window.addEventListener("DOMContentLoaded", () => {
+  targets = loadTargets();
+  initRegionSelectors();
+  renderTargetChips();
+
+  document.getElementById("addComplexBtn").addEventListener("click", addNewComplex);
+  document.getElementById("aptKeywordInput").addEventListener("keydown", e => {
+    if (e.key === "Enter") addNewComplex();
+  });
+
+  document.getElementById("sortRecentBtn").addEventListener("click", () => {
+    const latestMap = {};
+    allTrades.forEach(tr => {
+      if (!latestMap[tr.cid] || tr.date > latestMap[tr.cid]) {
+        latestMap[tr.cid] = tr.date;
+      }
+    });
+    targets.sort((a, b) => (latestMap[b.id] || "").localeCompare(latestMap[a.id] || ""));
+    saveTargets();
+    renderTargetChips();
+    renderAllCards();
+  });
+
+  document.getElementById("resetTargetsBtn").addEventListener("click", () => {
+    if (!confirm("기본 17개 관심 단지 목록으로 초기화하시겠습니까?")) return;
+    targets = JSON.parse(JSON.stringify(DEFAULT_TARGETS));
+    cardPyeongFilter = {};
+    saveTargets();
+    renderTargetChips();
+    const savedKey = document.getElementById("apiKeyInput").value.trim();
+    if (savedKey) fetchMolit();
+    else loadDemo();
+  });
+
+  document.getElementById("fetchBtn").addEventListener("click", fetchMolit);
+  document.getElementById("clearSeenBtn").addEventListener("click", () => {
+    localStorage.removeItem(KEY_SEEN);
+    checkNew();
+    renderAllCards();
+  });
+
+  const savedKey = localStorage.getItem(KEY_API) || localStorage.getItem("apt_molit_key_v6") || localStorage.getItem("apt_molit_key_v5");
+  if (savedKey) {
+    document.getElementById("apiKeyInput").value = savedKey;
+    try {
+      const cached = localStorage.getItem(KEY_TRADES_CACHE);
+      if (cached) {
+        allTrades = JSON.parse(cached);
+        renderAllCards();
+      }
+    } catch (_) {}
+    fetchMolit();
+  } else {
+    loadDemo();
+  }
+});
+</script>
+</body>
+</html>
