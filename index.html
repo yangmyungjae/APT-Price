@@ -91,13 +91,14 @@
       background: rgba(248, 113, 113, 0.12);
       border: 1px solid rgba(248, 113, 113, 0.45);
       color: #fecaca;
-      padding: 10px 14px;
+      padding: 12px 14px;
       border-radius: 10px;
       font-size: 0.83rem;
       margin-bottom: 14px;
       display: none;
     }
     .diag-box.active { display: block; }
+    .diag-box a { color: #93c5fd; text-decoration: underline; }
 
     .alert-box {
       background: rgba(239, 68, 68, 0.12);
@@ -245,7 +246,7 @@
   </header>
 
   <div class="api-bar">
-    <input type="text" id="apiKeyInput" placeholder="공공데이터포털 일반 인증키 (Encoding 또는 Decoding) 붙여넣기" />
+    <input type="text" id="apiKeyInput" placeholder="공공데이터포털 일반 인증키 붙여넣기" />
     <select id="monthsSelect">
       <option value="3">최근 3개월 (빠름)</option>
       <option value="6" selected>최근 6개월</option>
@@ -300,7 +301,7 @@
   </div>
 
   <div class="help">
-    💡 <strong>오류 해결 팁:</strong> 공공데이터포털에서 활용신청 직후에는 국토부 서버 반영까지 <strong>약 10~30분</strong>이 소요될 수 있습니다. 키 입력 시 앞뒤 공백이 들어가지 않도록 주의해 주세요.
+    💡 <strong>안내:</strong> 공공데이터포털(data.go.kr)에서 <strong>국토교통부_아파트 매매 실거래가 상세 자료</strong> 활용신청 후 발급받은 일반 인증키를 입력하고 <strong>[실거래가 조회 / 갱신]</strong>을 누르세요. (사내 보안망/VPN 환경에서는 외부 중계 서버 접속이 차단될 수 있습니다.)
   </div>
 </div>
 
@@ -324,8 +325,8 @@ const TARGETS = [
 ];
 
 let allTrades = [];
-const KEY_API = "apt_molit_key_v2";
-const KEY_SEEN = "apt_seen_v2";
+const KEY_API = "apt_molit_key_v3";
+const KEY_SEEN = "apt_seen_v3";
 
 function toPy(areaSqm) {
   const a = Number(areaSqm);
@@ -337,14 +338,14 @@ function toPy(areaSqm) {
 
 const toEok = m => `${(m / 10000).toFixed(2)}억`;
 
-function showDiag(msg) {
+function showDiag(htmlMsg) {
   const box = document.getElementById("diagBox");
-  if (!msg) {
+  if (!htmlMsg) {
     box.classList.remove("active");
     box.innerHTML = "";
     return;
   }
-  box.innerHTML = msg;
+  box.innerHTML = htmlMsg;
   box.classList.add("active");
 }
 
@@ -375,31 +376,46 @@ function loadDemo() {
   render();
 }
 
+async function fetchSingleUrl(url, parseJsonWrap = false) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12000);
+  try {
+    const res = await fetch(url, { signal: controller.signal });
+    clearTimeout(timer);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (parseJsonWrap) {
+      const data = await res.json();
+      return data.contents || "";
+    }
+    return await res.text();
+  } catch (err) {
+    clearTimeout(timer);
+    throw err;
+  }
+}
+
 async function fetchWithFallback(targetUrl) {
-  const proxies = [
-    url => `https://corsproxy.io/?url=${encodeURIComponent(url)}`,
-    url => `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`,
-    url => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}`
+  const candidates = [
+    { url: targetUrl, jsonWrap: false },
+    { url: `https://api.allorigins.win/get?url=${encodeURIComponent(targetUrl)}`, jsonWrap: true },
+    { url: `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(targetUrl)}`, jsonWrap: false },
+    { url: `https://thingproxy.freeboard.io/fetch/${targetUrl}`, jsonWrap: false },
+    { url: `https://corsproxy.io/?${encodeURIComponent(targetUrl)}`, jsonWrap: false }
   ];
 
-  let lastErr = null;
-  for (const makeProxy of proxies) {
+  const errors = [];
+  for (const c of candidates) {
     try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 9000);
-      const res = await fetch(makeProxy(targetUrl), { signal: controller.signal });
-      clearTimeout(timer);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const text = await res.text();
-      if (text && (text.includes("<response>") || text.includes("<OpenAPI_ServiceResponse>"))) {
+      const text = await fetchSingleUrl(c.url, c.jsonWrap);
+      if (text && (text.includes("<response>") || text.includes("<OpenAPI_ServiceResponse>") || text.includes("<item>"))) {
         return text;
       }
-      throw new Error("유효하지 않은 XML 응답");
+      errors.push("빈 응답");
     } catch (e) {
-      lastErr = e;
+      errors.push(e.message || "연결 실패");
     }
   }
-  throw lastErr || new Error("모든 중계 서버 연결 실패");
+  throw new Error(`브라우저에서 국토부 API 중계 서버에 연결하지 못했습니다. (${errors[0]})`);
 }
 
 async function fetchMolit() {
@@ -419,7 +435,6 @@ async function fetchMolit() {
     return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}`;
   });
 
-  // Decoding 키든 Encoding 키든 안전하게 인코딩 처리
   let encKey = rawKey;
   try {
     const decoded = decodeURIComponent(rawKey);
@@ -432,6 +447,7 @@ async function fetchMolit() {
   const totalSteps = lawds.length * months.length;
   let step = 0;
   const merged = [];
+  const testApiUrl = `https://apis.data.go.kr/1613000/RTMSDataSvcAptTradeDev/getRTMSDataSvcAptTradeDev?serviceKey=${encKey}&LAWD_CD=11560&DEAL_YMD=${months[0]}&numOfRows=10&pageNo=1`;
 
   try {
     for (const lawd of lawds) {
@@ -443,16 +459,15 @@ async function fetchMolit() {
         const api = `https://apis.data.go.kr/1613000/RTMSDataSvcAptTradeDev/getRTMSDataSvcAptTradeDev?serviceKey=${encKey}&LAWD_CD=${lawd}&DEAL_YMD=${ym}&numOfRows=1000&pageNo=1`;
         const xmlText = await fetchWithFallback(api);
 
-        // 국토부 에러 코드 감지
         if (xmlText.includes("SERVICE_KEY_IS_NOT_REGISTERED_ERROR")) {
           throw new Error("미등록 인증키(SERVICE_KEY_IS_NOT_REGISTERED_ERROR): 방금 발급받으셨다면 국토부 서버 동기화까지 10~30분 기다린 뒤 다시 시도해 주세요.");
         }
         if (xmlText.includes("SERVICE_ACCESS_DENIED_ERROR")) {
-          throw new Error("활용신청 미승인(SERVICE_ACCESS_DENIED_ERROR): 공공데이터포털에서 '국토교통부_아파트 매매 실거래가 상세 자료' 활용신청이 완료되었는지 확인해 주세요.");
+          throw new Error("활용신청 미승인(SERVICE_ACCESS_DENIED_ERROR): 공공데이터포털에서 '국토교통부_아파트 매매 실거래가 상세 자료' 활용신청이 승인되었는지 확인해 주세요.");
         }
         if (xmlText.includes("<returnReasonCode>") && !xmlText.includes("<resultCode>00</resultCode>") && !xmlText.includes("<resultCode>000</resultCode>")) {
           const msgMatch = xmlText.match(/<returnAuthMsg>(.*?)<\/returnAuthMsg>/);
-          throw new Error(`국토부 API 응답 오류: ${msgMatch ? msgMatch[1] : "인증키를 다시 확인해 주세요."}`);
+          throw new Error(`국토부 API 오류: ${msgMatch ? msgMatch[1] : "인증키를 다시 확인해 주세요."}`);
         }
 
         merged.push(...parseXml(xmlText, lawd));
@@ -476,7 +491,10 @@ async function fetchMolit() {
     console.error(e);
     badge.textContent = "연동 오류 발생";
     badge.className = "pill err";
-    showDiag(`❌ <strong>연동 실패 원인:</strong> ${e.message}<br>※ 참고: API 서버 연결이 안 될 때는 임시로 샘플 데이터가 표시됩니다.`);
+    showDiag(
+      `❌ <strong>연동 실패 원인:</strong> ${e.message}<br>` +
+      `👉 <a href="${testApiUrl}" target="_blank" rel="noopener">여기(국토부 API 직접 테스트 링크)</a>를 눌러 새 창에서 XML 데이터가 정상적으로 열리는지 먼저 확인해 보세요. (회사 PC/보안망에서는 외부 중계 서버가 차단될 수 있습니다.)`
+    );
   } finally {
     btn.disabled = false;
   }
