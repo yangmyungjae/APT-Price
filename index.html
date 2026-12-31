@@ -546,7 +546,7 @@ const REGION_DATA = {
 };
 
 const DEFAULT_TARGETS = [
-  { id: "ydp_honors", label: "영등포경남아너스빌", region: "서울 영등포구", lawd: "11560", keywords: ["경남아너스빌"], dong: "" },
+  { id: "ydp_honors", label: "영등포경남아너스빌", region: "서울 영등포구", lawd: "11560", keywords: ["경남아너스빌"], dong: "영등포동7가" },
   { id: "yp_hanshin", label: "양평동5가 양평한신", region: "서울 영등포구", lawd: "11560", keywords: ["한신"], dong: "양평동5가", exclude: "청구" },
   { id: "md_hanshin", label: "목동 한신청구", region: "서울 양천구", lawd: "11470", keywords: ["청구아파트,한신아파트", "한신청구", "청구,한신"], dong: "목동" },
   ...Array.from({ length: 14 }, (_, i) => {
@@ -583,6 +583,9 @@ function normalizeTargetItem(item) {
       keywords: ["청구아파트,한신아파트", "한신청구", "청구,한신"],
       dong: "목동"
     };
+  }
+  if (item.id === "ydp_honors") {
+    return { ...item, keywords: ["경남아너스빌"], dong: "영등포동7가" };
   }
   if (!item.keywords && item.keyword) {
     return { ...item, keywords: [item.keyword] };
@@ -929,6 +932,7 @@ function parseXml(xml, lawd) {
 
     lawdTargets.forEach(tgt => {
       if (!matchTarget(tgt, apt, umd)) return;
+      if ((g("cdealType") || g("해제여부")) === "O") return; // 해제된 계약 제외
       const date = `${g("dealYear") || g("년")}-${String(g("dealMonth") || g("월")).padStart(2, "0")}-${String(g("dealDay") || g("일")).padStart(2, "0")}`;
       const area = parseFloat(g("excluUseAr") || g("전용면적") || "0");
       const floor = parseInt(g("floor") || g("층") || "0", 10);
@@ -939,6 +943,7 @@ function parseXml(xml, lawd) {
         cid: tgt.id,
         name: tgt.label,
         aptRealName: apt,
+        umd,
         area,
         pyLabel: toPy(area),
         floor,
@@ -1075,7 +1080,7 @@ function renderAllCards() {
                 list.length
                   ? list
                       .map(
-                        tr => `<tr class="${tr.isNew ? "is-new" : ""}"><td>${tr.date}${tr.isNew ? '<span class="badge-new">NEW</span>' : ""}</td><td>${tr.pyLabel}</td><td>${tr.floor}층</td><td><strong>${toEok(tr.price)}</strong></td></tr>`
+                        tr => `<tr class="${tr.isNew ? "is-new" : ""}"><td>${tr.date}${tr.isNew ? '<span class="badge-new">NEW</span>' : ""}${tr.aptRealName ? `<br><small style="color:#64748b">${tr.umd || ""} ${tr.aptRealName}</small>` : ""}</td><td>${tr.pyLabel}</td><td>${tr.floor}층</td><td><strong>${toEok(tr.price)}</strong></td></tr>`
                       )
                       .join("")
                   : `<tr><td colspan="4" style="text-align:center;color:#94a3b8;padding:24px;">조회 기간 내 거래 내역이 없습니다.</td></tr>`
