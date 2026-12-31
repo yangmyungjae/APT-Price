@@ -529,34 +529,39 @@ const DEFAULT_TARGETS = [
   })
 ];
 
-const KEY_API = "apt_molit_key_v6";
-const KEY_SEEN = "apt_seen_v6";
-const KEY_TARGETS = "apt_targets_v6";
+const KEY_API = "apt_molit_key_v7";
+const KEY_SEEN = "apt_seen_v7";
+const KEY_TARGETS = "apt_targets_v7";
+const KEY_TRADES_CACHE = "apt_trades_cache_v7";
 
 let targets = [];
 let allTrades = [];
 let cardPyeongFilter = {};
 let dragStartIdx = null;
 
+function normalizeTargetItem(item) {
+  const normLabel = (item.label || "").replace(/\s+/g, "");
+  if (item.id === "md_hanshin" || normLabel.includes("한신청구") || normLabel.includes("청구,한신") || normLabel.includes("청구아파트,한신")) {
+    return {
+      ...item,
+      lawd: "11470",
+      keywords: ["청구아파트,한신아파트", "한신청구", "청구,한신"],
+      dong: "목동"
+    };
+  }
+  if (!item.keywords && item.keyword) {
+    return { ...item, keywords: [item.keyword] };
+  }
+  return item;
+}
+
 function loadTargets() {
   try {
-    const saved = localStorage.getItem(KEY_TARGETS) || localStorage.getItem("apt_targets_v5");
+    const saved = localStorage.getItem(KEY_TARGETS) || localStorage.getItem("apt_targets_v6") || localStorage.getItem("apt_targets_v5");
     if (saved) {
       const parsed = JSON.parse(saved);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed.map(item => {
-          if (item.id === "md_hanshin") {
-            return {
-              ...item,
-              keywords: ["청구아파트,한신아파트", "한신청구", "청구,한신"],
-              dong: "목동"
-            };
-          }
-          if (!item.keywords && item.keyword) {
-            return { ...item, keywords: [item.keyword] };
-          }
-          return item;
-        });
+        return parsed.map(normalizeTargetItem);
       }
     }
   } catch (_) {}
@@ -713,7 +718,7 @@ function addNewComplex() {
   if (!keyword) return alert("추가할 아파트 단지명(예: 은마, 래미안)을 입력해 주세요.");
 
   const label = dong ? `${dong} ${keyword}` : `${keyword}`;
-  const newItem = {
+  const rawItem = {
     id: `custom_${Date.now()}`,
     label,
     region: `${sido.replace("특별시", "").replace("광역시", "").replace("특별자치시", "").replace("특별자치도", "")} ${sigunguName}`,
@@ -721,6 +726,7 @@ function addNewComplex() {
     keywords: [keyword],
     dong
   };
+  const newItem = normalizeTargetItem(rawItem);
 
   targets.unshift(newItem);
   saveTargets();
@@ -859,6 +865,9 @@ async function fetchMolit() {
     }
 
     allTrades = merged;
+    try {
+      localStorage.setItem(KEY_TRADES_CACHE, JSON.stringify(allTrades));
+    } catch (_) {}
     badge.textContent = `● 실시간 연동 완료 (총 ${allTrades.length}건)`;
     badge.className = "pill live";
     checkNew();
@@ -945,7 +954,9 @@ function renderAllCards() {
   stack.innerHTML = "";
 
   targets.forEach((t, idx) => {
-    const complexTrades = allTrades.filter(tr => tr.cid === t.id).sort((a, b) => b.date.localeCompare(a.date));
+    const complexTrades = allTrades
+      .filter(tr => tr.cid === t.id || matchTarget(t, tr.aptRealName || tr.name || "", t.dong || ""))
+      .sort((a, b) => b.date.localeCompare(a.date));
     const uniquePys = [...new Set(complexTrades.map(tr => tr.pyLabel))].sort(
       (a, b) => parseInt(a, 10) - parseInt(b, 10)
     );
@@ -1177,9 +1188,16 @@ window.addEventListener("DOMContentLoaded", () => {
     renderAllCards();
   });
 
-  const savedKey = localStorage.getItem(KEY_API) || localStorage.getItem("apt_molit_key_v5");
+  const savedKey = localStorage.getItem(KEY_API) || localStorage.getItem("apt_molit_key_v6") || localStorage.getItem("apt_molit_key_v5");
   if (savedKey) {
     document.getElementById("apiKeyInput").value = savedKey;
+    try {
+      const cached = localStorage.getItem(KEY_TRADES_CACHE);
+      if (cached) {
+        allTrades = JSON.parse(cached);
+        renderAllCards();
+      }
+    } catch (_) {}
     fetchMolit();
   } else {
     loadDemo();
